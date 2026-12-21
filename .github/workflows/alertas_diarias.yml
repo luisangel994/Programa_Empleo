@@ -2,7 +2,7 @@ name: Monitor Diario de Convocatorias Valencia
 
 on:
   schedule:
-    # Se ejecuta automáticamente dos veces al día: 06:00 UTC (08:00 AM España) y 14:00 UTC (16:00 PM España)
+    # Se ejecuta automáticamente dos veces al día: 06:00 UTC (07:00/08:00 España) y 14:00 UTC (15:00/16:00 España)
     - cron: '0 6,14 * * *'
   workflow_dispatch: # Permite ejecución manual desde GitHub
 
@@ -26,7 +26,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Ejecutar Monitor de Convocatorias
+      - name: Ejecutar Monitor Real de Convocatorias
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -35,11 +35,11 @@ jobs:
           EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
         run: python scraper.py
 
-      - name: Guardar Histórico Actualizado en Git
+      - name: Guardar Ofertas e Histórico en Git (y actualizar GitHub Pages)
         continue-on-error: true
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action Bot"
-          git add vistas.json
-          git commit -m "chore: actualizar histórico de convocatorias [skip ci]"
+          git add vistas.json ofertas.json
+          git diff --cached --quiet || git commit -m "chore: actualizar convocatorias reales e histórico"
           git push
