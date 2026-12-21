@@ -81,8 +81,12 @@ def _escape_html(text):
     )
 
 
-def enviar_telegram(nuevas_ofertas):
-    """Envía una alerta estructurada por Telegram (formato HTML seguro para evitar errores con guiones bajos)."""
+def enviar_telegram(nuevas_ofertas, ofertas_cambiadas=None):
+    """Envía alerta por Telegram SOLO cuando hay convocatorias nuevas o cambios en alguna existente."""
+    ofertas_cambiadas = ofertas_cambiadas or []
+    if not nuevas_ofertas and not ofertas_cambiadas:
+        return False
+
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
 
@@ -90,20 +94,35 @@ def enviar_telegram(nuevas_ofertas):
         print("⚠️ TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID no están configurados en las variables de entorno.")
         return False
 
-    # Limitar a 10 ofertas por mensaje para no exceder el límite de 4096 caracteres de Telegram
-    mostrar = nuevas_ofertas[:10]
-    restantes = len(nuevas_ofertas) - len(mostrar)
+    partes_titulo = []
+    if nuevas_ofertas:
+        partes_titulo.append(f"{len(nuevas_ofertas)} NUEVA(S)")
+    if ofertas_cambiadas:
+        partes_titulo.append(f"{len(ofertas_cambiadas)} CAMBIO(S)")
 
-    lineas = [f"⚡ <b>VALENCIA TECH OPS - {len(nuevas_ofertas)} NUEVAS PLAZAS REALES</b>\n"]
-    for of in mostrar:
-        org = _escape_html(of.get("organismo", "Organismo"))
-        tit = _escape_html(of.get("titulo", "Plaza"))
-        plazo = _escape_html(of.get("plazo", "Plazo abierto"))
-        url = of.get("url", DASHBOARD_URL)
-        lineas.append(f"🏛️ <b>{org}</b>\n📋 {tit}\n📅 {plazo}\n🔗 <a href=\"{url}\">Ver convocatoria oficial</a>\n")
+    lineas = [f"⚡ <b>VALENCIA TECH OPS - {' Y '.join(partes_titulo)}</b>\n"]
 
-    if restantes > 0:
-        lineas.append(f"<i>...y {restantes} convocatoria(s) más disponibles en el panel web.</i>\n")
+    if nuevas_ofertas:
+        lineas.append("🆕 <b>CONVOCATORIAS NUEVAS:</b>")
+        for of in nuevas_ofertas[:8]:
+            org = _escape_html(of.get("organismo", "Organismo"))
+            tit = _escape_html(of.get("titulo", "Plaza"))
+            plazo = _escape_html(of.get("plazo", "Plazo abierto"))
+            url = of.get("url", DASHBOARD_URL)
+            lineas.append(f"🏛️ <b>{org}</b>\n📋 {tit}\n📅 {plazo}\n🔗 <a href=\"{url}\">Ver convocatoria oficial</a>\n")
+        if len(nuevas_ofertas) > 8:
+            lineas.append(f"<i>...y {len(nuevas_ofertas) - 8} nueva(s) más en el panel web.</i>\n")
+
+    if ofertas_cambiadas:
+        lineas.append("🔄 <b>CAMBIOS EN CONVOCATORIAS:</b>")
+        for of in ofertas_cambiadas[:5]:
+            org = _escape_html(of.get("organismo", "Organismo"))
+            tit = _escape_html(of.get("titulo", "Plaza"))
+            cambios = _escape_html(" | ".join(of.get("cambios", [])))
+            url = of.get("url", DASHBOARD_URL)
+            lineas.append(f"🏛️ <b>{org}</b>\n📋 {tit}\n📝 {cambios}\n🔗 <a href=\"{url}\">Ver detalles</a>\n")
+        if len(ofertas_cambiadas) > 5:
+            lineas.append(f"<i>...y {len(ofertas_cambiadas) - 5} cambio(s) más en el panel web.</i>\n")
 
     lineas.append(f"📱 <b>Dashboard Completo:</b>\n🌐 <a href=\"{DASHBOARD_URL}\">Abrir Panel Web en el Móvil</a>")
     texto = "\n".join(lineas)
@@ -130,57 +149,14 @@ def enviar_telegram(nuevas_ofertas):
         return False
 
 
-def enviar_telegram_confirmacion(total_vigentes, fuentes=None):
-    """Envía un mensaje de confirmación de ejecución cuando no hay ofertas nuevas."""
-    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-
-    if not bot_token or not chat_id:
-        print("⚠️ TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID no están configurados en las variables de entorno.")
-        return False
-
-    fuentes_ok = sum(1 for f in (fuentes or []) if f.get("estado") == "ok")
-    total_fuentes = len(fuentes or [])
-    fuentes_line = f"🌐 Fuentes oficiales revisadas: <b>{fuentes_ok}/{total_fuentes}</b>\n" if total_fuentes else ""
-
-    texto = (
-        f"✅ <b>VALENCIA TECH OPS - REVISIÓN DIARIA COMPLETADA</b>\n\n"
-        f"{fuentes_line}"
-        f"📊 Convocatorias activas en seguimiento: <b>{total_vigentes} plazas reales</b>\n"
-        f"🔍 <b>Estado:</b> Sin novedades nuevas desde la última revisión.\n\n"
-        f"📱 <b>Acceso al Dashboard Completo:</b>\n"
-        f"🌐 <a href=\"{DASHBOARD_URL}\">Abrir Panel Web Interactivo en el Móvil</a>"
-    )
-
-    try:
-        url_api = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-        resp = requests.post(
-            url_api,
-            json={
-                "chat_id": chat_id,
-                "text": texto,
-                "parse_mode": "HTML",
-                "disable_web_page_preview": True,
-            },
-            timeout=15,
-        )
-        if resp.status_code == 200:
-            print("📱 Mensaje de confirmación de estado enviado a Telegram.")
-            return True
-        print(f"⚠️ Error enviando estado a Telegram: {resp.text}")
-        return False
-    except Exception as e:
-        print(f"⚠️ Error enviando estado a Telegram: {e}")
-        return False
-
-
-def enviar_notificaciones(nuevas_ofertas):
-    """Envía notificaciones por Telegram y Email SMTP."""
-    if not nuevas_ofertas:
-        print("ℹ️ No hay nuevas ofertas para notificar hoy.")
+def enviar_notificaciones(nuevas_ofertas, ofertas_cambiadas=None):
+    """Envía notificaciones por Telegram y Email SMTP solo si hay novedades o cambios."""
+    ofertas_cambiadas = ofertas_cambiadas or []
+    if not nuevas_ofertas and not ofertas_cambiadas:
+        print("ℹ️ No hay novedades ni cambios para notificar.")
         return
 
-    enviar_telegram(nuevas_ofertas)
+    enviar_telegram(nuevas_ofertas, ofertas_cambiadas)
 
     remitente = os.environ.get("EMAIL_REMITENTE")
     password = os.environ.get("EMAIL_PASSWORD")
@@ -189,13 +165,14 @@ def enviar_notificaciones(nuevas_ofertas):
     if not remitente or not password or not destinatario:
         return
 
+    todas_notificar = list(nuevas_ofertas) + list(ofertas_cambiadas)
     try:
         msg = MIMEMultipart()
-        msg["Subject"] = f"⚡ Alerta Empleo Público Valencia ({len(nuevas_ofertas)} nuevas plazas)"
+        msg["Subject"] = f"⚡ Alerta Empleo Público Valencia ({len(todas_notificar)} novedades/cambios)"
         msg["From"] = remitente
         msg["To"] = destinatario
 
-        html_content = generar_html_email(nuevas_ofertas)
+        html_content = generar_html_email(todas_notificar)
         msg.attach(MIMEText(html_content, "html", "utf-8"))
 
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:

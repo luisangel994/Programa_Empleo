@@ -27,7 +27,7 @@ from urllib.parse import urljoin, quote
 import requests
 from bs4 import BeautifulSoup
 
-from notifier import enviar_notificaciones, enviar_telegram_confirmacion
+from notifier import enviar_notificaciones
 
 # En Windows Terminal, reconfigurar la codificación de la consola a UTF-8
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
@@ -830,6 +830,18 @@ def guardar_historico(historico_set):
         json.dump(sorted(list(historico_set)), f, ensure_ascii=False, indent=2)
 
 
+def cargar_ofertas_previas():
+    """Carga el mapa {id: oferta} de la ejecución anterior para detectar cambios."""
+    if os.path.exists(OFERTAS_FILE):
+        try:
+            with open(OFERTAS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return {o["id"]: o for o in data.get("ofertas", []) if "id" in o}
+        except Exception:
+            return {}
+    return {}
+
+
 def guardar_ofertas_json(ofertas, fuentes):
     payload = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -841,9 +853,24 @@ def guardar_ofertas_json(ofertas, fuentes):
         json.dump(payload, f, ensure_ascii=False, indent=2)
 
 
+def detectar_cambios(prev, actual):
+    """Devuelve lista de descripciones de cambios relevantes en una oferta existente."""
+    cambios = []
+    if prev.get("estado") != actual.get("estado"):
+        cambios.append(f"Estado: {prev.get('estado')} → {actual.get('estado')}")
+    if prev.get("plazo") != actual.get("plazo"):
+        cambios.append(f"Plazo: {prev.get('plazo')} → {actual.get('plazo')}")
+    if prev.get("fecha_fin") != actual.get("fecha_fin"):
+        cambios.append(f"Fecha fin: {prev.get('fecha_fin') or 'N/D'} → {actual.get('fecha_fin') or 'N/D'}")
+    if prev.get("titulo") != actual.get("titulo"):
+        cambios.append("Título actualizado")
+    return cambios
+
+
 def ejecutar_monitoreo():
     print("🚀 Iniciando rastreo REAL en portales oficiales de empleo público (Valencia)...")
     vistas = cargar_historico()
+    ofertas_previas = cargar_ofertas_previas()
 
     extractores = [
         fetch_pag_oficial,
@@ -876,28 +903,34 @@ def ejecutar_monitoreo():
         key=lambda x: (estado_orden.get(x.get("estado", "open"), 9), -x.get("match_score", 0)),
     )
 
-    # Guardar ofertas.json para que el Dashboard web (GitHub Pages) muestre siempre los datos reales del día
-    guardar_ofertas_json(lista_final, fuentes_resumen)
-
-    # Detectar novedades respecto al histórico vistas.json
+    # Detectar nuevas convocatorias y cambios respecto a la ejecución anterior
     nuevas_ofertas = []
+    ofertas_cambiadas = []
     for of in lista_final:
-        if of["id"] not in vistas:
+        oid = of["id"]
+        if oid not in vistas:
             nuevas_ofertas.append(of)
-            vistas.add(of["id"])
+            vistas.add(oid)
+        elif oid in ofertas_previas:
+            cambios = detectar_cambios(ofertas_previas[oid], of)
+            if cambios:
+                of_con_cambios = dict(of)
+                of_con_cambios["cambios"] = cambios
+                ofertas_cambiadas.append(of_con_cambios)
 
-    # Limpiar del histórico IDs antiguos? No, los mantenemos para no re-notificar si una web parpadea.
+    # Guardar ofertas.json e histórico vistas.json
+    guardar_ofertas_json(lista_final, fuentes_resumen)
     guardar_historico(vistas)
 
     print(f"\n📊 Total de convocatorias reales activas guardadas en ofertas.json: {len(lista_final)}")
-    print(f"✨ Nuevas ofertas detectadas hoy: {len(nuevas_ofertas)}")
+    print(f"✨ Nuevas ofertas detectadas: {len(nuevas_ofertas)}")
+    print(f"🔄 Cambios detectados en ofertas existentes: {len(ofertas_cambiadas)}")
 
-    # Notificar por Telegram / Email
-    if nuevas_ofertas:
-        enviar_notificaciones(nuevas_ofertas)
+    # Notificar por Telegram / Email SOLO si hay convocatorias nuevas o cambios
+    if nuevas_ofertas or ofertas_cambiadas:
+        enviar_notificaciones(nuevas_ofertas, ofertas_cambiadas)
     else:
-        print("✅ Sin novedades respecto a la última revisión.")
-        enviar_telegram_confirmacion(len(lista_final), fuentes_resumen)
+        print("✅ Sin convocatorias nuevas ni cambios. No se envía notificación a Telegram.")
 
 
 if __name__ == "__main__":
