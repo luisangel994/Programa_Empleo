@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-21T21:54:05.741367+00:00",
-  "total_ofertas": 14,
+  "updated_at": "2026-12-22T13:07:00.215698+00:00",
+  "total_ofertas": 19,
   "fuentes": [
     {
       "nombre": "Punto de Acceso General (AGE / DOGV / BOP / Ayuntamientos)",
       "url": "https://administracion.gob.es/empleopublico/resultados-empleo",
       "estado": "ok",
-      "encontradas": 1
+      "encontradas": 3
     },
     {
       "nombre": "BOE Datos Abiertos (Oposiciones Sección II.B)",
@@ -17,8 +17,8 @@
     {
       "nombre": "EMT Valencia (Portal Adecco / iFormalia)",
       "url": "https://adeccoemtvalencia.iformalia.es/",
-      "estado": "error",
-      "encontradas": 0
+      "estado": "ok",
+      "encontradas": 3
     },
     {
       "nombre": "FGV - Metrovalencia (Convocatorias en Proceso)",
@@ -53,6 +53,66 @@
   ],
   "ofertas": [
     {
+      "id": "emt-titulado-medio-experto-sistemas",
+      "organismo": "EMT Valencia",
+      "categoria": "Empresas Públicas",
+      "fuente": "Portal Selección EMT Valencia (Adecco)",
+      "fuente_url": "https://adeccoemtvalencia.iformalia.es/",
+      "titulo": "Titulado/a medio ingeniero/a experto/a en sistemas de gestión del mantenimiento asistido por ordenador, de carácter estructural",
+      "descripcion": "Proceso selectivo activo en EMT València (1 vacantes). Consulta las bases completas y plazo de solicitud en el portal oficial.",
+      "nivel": "A2 / Grado",
+      "tipo": "Personal Laboral Fijo (Estructural)",
+      "ubicacion": "Valencia Capital",
+      "fecha_publicacion": null,
+      "fecha_fin": null,
+      "plazo": "Convocatoria activa en portal EMT",
+      "estado": "open",
+      "valenciano": "B2 / C1 (Mérito en fase concurso)",
+      "ingles": "B1 / B2 (Valorado según puesto)",
+      "match_score": 99,
+      "url": "https://adeccoemtvalencia.iformalia.es/anuncios/titulado-medio-experto-sistemas"
+    },
+    {
+      "id": "emt-titulado-expertos-sistemas-diagnosis",
+      "organismo": "EMT Valencia",
+      "categoria": "Empresas Públicas",
+      "fuente": "Portal Selección EMT Valencia (Adecco)",
+      "fuente_url": "https://adeccoemtvalencia.iformalia.es/",
+      "titulo": "TITULADO/A MEDIO INGENIERO/A EXPERTO/A EN SISTEMAS DE DIAGNOSIS REMOTOS, ANÁLISIS DE DATOS E I+D+i, DE CARÁCTER ESTRUCTURAL",
+      "descripcion": "Proceso selectivo activo en EMT València (1 vacantes). Consulta las bases completas y plazo de solicitud en el portal oficial.",
+      "nivel": "A2 / Grado",
+      "tipo": "Personal Laboral Fijo (Estructural)",
+      "ubicacion": "Valencia Capital",
+      "fecha_publicacion": null,
+      "fecha_fin": null,
+      "plazo": "Convocatoria activa en portal EMT",
+      "estado": "open",
+      "valenciano": "B2 / C1 (Mérito en fase concurso)",
+      "ingles": "B1 / B2 (Valorado según puesto)",
+      "match_score": 99,
+      "url": "https://adeccoemtvalencia.iformalia.es/anuncios/titulado-expertos-sistemas-diagnosis"
+    },
+    {
+      "id": "emt-titulado-medio-gestor-proyectos-tic",
+      "organismo": "EMT Valencia",
+      "categoria": "Empresas Públicas",
+      "fuente": "Portal Selección EMT Valencia (Adecco)",
+      "fuente_url": "https://adeccoemtvalencia.iformalia.es/",
+      "titulo": "Titulado/a medio gestor/a de proyectos tic, de carácter estructural",
+      "descripcion": "Proceso selectivo activo en EMT València (1 vacantes). Consulta las bases completas y plazo de solicitud en el portal oficial.",
+      "nivel": "A2 / Grado",
+      "tipo": "Personal Laboral Fijo (Estructural)",
+      "ubicacion": "Valencia Capital",
+      "fecha_publicacion": null,
+      "fecha_fin": null,
+      "plazo": "Convocatoria activa en portal EMT",
+      "estado": "open",
+      "valenciano": "B2 / C1 (Mérito en fase concurso)",
+      "ingles": "B1 / B2 (Valorado según puesto)",
+      "match_score": 91,
+      "url": "https://adeccoemtvalencia.iformalia.es/anuncios/titulado-medio-gestor-proyectos-tic"
+    },
+    {
       "id": "redeia-14bd5904f5",
       "organismo": "Red Eléctrica (Redeia)",
       "categoria": "Empresas Públicas",
@@ -71,6 +131,26 @@
       "ingles": "Inglés B1/B2 (Valorado/Requerido)",
       "match_score": 91,
       "url": "https://talento.carrerasenred.com/job/La-Eliana-Valencia-T%C3%A9cnicoa-Especialista-de-Mantenimiento-y-Verificaci%C3%B3n-%28Subestaciones%29/1457589433/"
+    },
+    {
+      "id": "pag-223439",
+      "organismo": "Ministerio para la Transformación Digital y de la Función Pública",
+      "categoria": "Estatales",
+      "fuente": "Punto de Acceso General (BOLETÍN OFICIAL DEL ESTADO)",
+      "fuente_url": "https://administracion.gob.es/empleopublico/resultados-empleo",
+      "titulo": "GESTIÓN DE SISTEMAS E INFORMÁTICA DE LA ADMINISTRACIÓN DEL ESTADO",
+      "descripcion": "Plazas: 400. Titulación: Diplomado Universitario, Ingeniero Técnico, Arquitecto Técnico o Grado o equivalente Resolución de 24 de noviembre de 2026, de la Secretaría de Estado de \nFunción Pública, por la que se convocan procesos selectivos para el ingreso \ny el acceso en Cuerpos de la Administración General del Estado, y se \nenc",
+      "nivel": "A2 / Grado",
+      "tipo": "Personal Funcionario (Ingreso Libre)",
+      "ubicacion": "Estatal (con plaza en España/Valencia)",
+      "fecha_publicacion": "2026-11-26",
+      "fecha_fin": "2026-12-29",
+      "plazo": "Hasta 29/12/2026",
+      "estado": "open",
+      "valenciano": "No obligatorio (Ámbito Estatal)",
+      "ingles": "Inglés técnico valorado",
+      "match_score": 86,
+      "url": "https://www.inap.es/es/seleccion/procesos-selectivos-de-cuerposescalas-generales/cuerpo-de-gestion-de-sistemas-e-informatica-de-la-administracion-del-estado"
     },
     {
       "id": "vp-5c542899a2",
@@ -111,6 +191,26 @@
       "ingles": "Inglés técnico valorado",
       "match_score": 81,
       "url": "https://www.transportes.gob.es/informacion-para-el-ciudadano/empleo-publico/procesos-selectivos/convocatorias-2026/personal-funcionario"
+    },
+    {
+      "id": "pag-223437",
+      "organismo": "Ministerio para la Transformación Digital y de la Función Pública",
+      "categoria": "Estatales",
+      "fuente": "Punto de Acceso General (BOLETÍN OFICIAL DEL ESTADO)",
+      "fuente_url": "https://administracion.gob.es/empleopublico/resultados-empleo",
+      "titulo": "GESTIÓN DE LA ADMINISTRACIÓN CIVIL DEL ESTADO",
+      "descripcion": "Plazas: 1255. Titulación: Diplomado Universitario, Ingeniero Técnico, Arquitecto Técnico o Grado o equivalente Resolución de 24 de noviembre de 2026, de la Secretaría de Estado de \nFunción Pública, por la que se convocan procesos selectivos para el ingreso \ny el acceso en Cuerpos de la Administración General del Estado, y se \nenc",
+      "nivel": "A2 / Grado",
+      "tipo": "Personal Funcionario (Ingreso Libre)",
+      "ubicacion": "Estatal (con plaza en España/Valencia)",
+      "fecha_publicacion": "2026-11-26",
+      "fecha_fin": "2026-12-29",
+      "plazo": "Hasta 29/12/2026",
+      "estado": "open",
+      "valenciano": "No obligatorio (Ámbito Estatal)",
+      "ingles": "Inglés técnico valorado",
+      "match_score": 81,
+      "url": "https://www.inap.es/es/seleccion/procesos-selectivos-de-cuerposescalas-generales/cuerpo-de-gestion-de-la-administracion-civil-del-estado"
     },
     {
       "id": "vp-87eb596011",
