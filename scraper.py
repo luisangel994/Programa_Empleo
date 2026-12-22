@@ -14,6 +14,7 @@ Fuentes oficiales consultadas en directo:
 8. AENA Empleo Público (empleo.aena.es/empleo/PFSrv?accion=inicio)
 """
 
+import io
 import os
 import re
 import sys
@@ -26,6 +27,11 @@ from urllib.parse import urljoin, quote
 
 import requests
 from bs4 import BeautifulSoup
+
+try:
+    import pypdf
+except ImportError:
+    pypdf = None
 
 from notifier import enviar_notificaciones
 
@@ -96,17 +102,87 @@ def make_id(prefix, raw):
     return f"{prefix}-{digest}"
 
 
+SPANISH_MONTHS = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4,
+    "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+    "septiembre": 9, "setiembre": 9, "octubre": 10,
+    "noviembre": 11, "diciembre": 12,
+    "gener": 1, "febrer": 2, "marc": 3, "maig": 5,
+    "juny": 6, "juliol": 7, "agost": 8, "setembre": 9,
+    "novembre": 11, "desembre": 12,
+}
+
+
 def parse_es_date(date_str):
-    """Convierte DD/MM/YYYY a objeto date o None."""
+    """Convierte D/M/YYYY o DD/MM/YYYY a objeto date o None."""
     if not date_str:
         return None
-    m = re.search(r"(\d{2})/(\d{2})/(\d{4})", str(date_str))
+    m = re.search(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})", str(date_str))
     if not m:
         return None
     try:
         return datetime(int(m.group(3)), int(m.group(2)), int(m.group(1))).date()
     except ValueError:
         return None
+
+
+def parse_es_text_date(text):
+    """Convierte fechas en texto español/valenciano ('30 de octubre de 2026') o DD/MM/YYYY a date."""
+    if not text:
+        return None
+    d = parse_es_date(text)
+    if d:
+        return d
+    norm = normalize_text(text)
+    m = re.search(r"(\d{1,2})\s+(?:de\s+|d['’])([a-z]+)\s+(?:de\s+|del\s+)?(\d{4})", norm)
+    if m:
+        month = SPANISH_MONTHS.get(m.group(2))
+        if month:
+            try:
+                return datetime(int(m.group(3)), month, int(m.group(1))).date()
+            except ValueError:
+                return None
+    return None
+
+
+def extract_pdf_text(url, timeout=15):
+    """Descarga un PDF oficial y extrae su texto para verificar plazos reales. Devuelve (ok_http, text)."""
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
+        if r.status_code != 200:
+            return False, ""
+        if pypdf is None:
+            return True, ""
+        reader = pypdf.PdfReader(io.BytesIO(r.content))
+        pages_text = []
+        for page in reader.pages[:4]:
+            pages_text.append(page.extract_text() or "")
+        return True, "\n".join(pages_text)
+    except Exception:
+        return False, ""
+
+
+def extract_deadline_from_text(text):
+    """Busca una fecha límite de inscripción explícita dentro de un texto oficial."""
+    if not text:
+        return None
+    patterns = [
+        r"fecha\s+final\s+de\s+inscripci[oó]n\s*[:\-]?\s*([^\n|]{6,45})",
+        r"data\s+final\s+d['’]inscripci[oó]\s*[:\-]?\s*([^\n|]{6,45})",
+        r"periodo\s+de\s+inscripci[oó]n\s+del\s+\d{1,2}/\d{1,2}/\d{4}[^a]+a\s+(\d{1,2}/\d{1,2}/\d{4})",
+        r"fecha\s+(?:fin|l[ií]mite)\s+(?:de\s+)?(?:inscripci[oó]n|solicitudes|presentaci[oó]n)\s*[:\-]?\s*([^\n|]{6,45})",
+        r"\bfin\s*:\s*([^\n|]{6,55})",
+        r"plazo\s+de\s+presentaci[oó]n[^.\n]{0,90}hasta\s+(?:el\s+)?(?:d[ií]a\s+)?([^\n.,;]{6,45})",
+        r"hasta\s+(?:el\s+)?(?:d[ií]a\s+)?(\d{1,2}\s+(?:de\s+|d['’])[a-zA-ZáéíóúÁÉÍÓÚ]+\s+(?:de\s+)?\d{4})",
+        r"hasta\s+(?:el\s+)?(?:d[ií]a\s+)?(\d{1,2}/\d{1,2}/\d{4})",
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, re.I)
+        if m:
+            d = parse_es_text_date(m.group(1))
+            if d:
+                return d
+    return None
 
 
 def compute_match_score(title, description="", organism=""):
@@ -387,6 +463,29 @@ def fetch_boe_api(days_back=7):
 
                                 cat = infer_category(dep_name, titulo)
                                 val_req, eng_req = infer_languages(cat, dep_name)
+
+                                # Verificar página del BOE y extraer fecha fin real si consta
+                                fin_date = None
+                                try:
+                                    r_det = requests.get(item_url, headers=HEADERS, timeout=12)
+                                    if r_det.status_code == 404:
+                                        continue
+                                    if r_det.status_code == 200:
+                                        det_soup = BeautifulSoup(r_det.text, "html.parser")
+                                        det_text = det_soup.get_text(" ", strip=True)
+                                        fin_date = extract_deadline_from_text(det_text)
+                                except Exception:
+                                    pass
+
+                                if fin_date and fin_date < today:
+                                    continue
+
+                                plazo_str = (
+                                    f"Hasta {fin_date.strftime('%d/%m/%Y')} (BOE)"
+                                    if fin_date
+                                    else f"Publicado BOE {day.strftime('%d/%m/%Y')}"
+                                )
+
                                 ofertas[boe_id] = {
                                     "id": f"boe-{boe_id}",
                                     "organismo": dep_name.title() if dep_name.isupper() else dep_name,
@@ -399,8 +498,8 @@ def fetch_boe_api(days_back=7):
                                     "tipo": "Convocatoria Oficial BOE",
                                     "ubicacion": "Valencia / Comunitat Valenciana" if in_valencia else "Ámbito Estatal",
                                     "fecha_publicacion": day.isoformat(),
-                                    "fecha_fin": None,
-                                    "plazo": f"Publicado BOE {day.strftime('%d/%m/%Y')}",
+                                    "fecha_fin": fin_date.isoformat() if fin_date else None,
+                                    "plazo": plazo_str,
                                     "estado": "open",
                                     "valenciano": val_req,
                                     "ingles": eng_req,
@@ -425,6 +524,7 @@ def fetch_emt_valencia():
     base_url = "https://adeccoemtvalencia.iformalia.es/"
     ofertas = {}
     ok = False
+    today = datetime.now().date()
 
     for path in ["", "bolsas-empleo"]:
         try:
@@ -434,10 +534,42 @@ def fetch_emt_valencia():
             ok = True
             r.encoding = "utf-8"
             soup = BeautifulSoup(r.text, "html.parser")
-            for a in soup.find_all("a", href=True):
-                href = a["href"]
-                if "/anuncios/" not in href:
+
+            # Recorrer únicamente el bloque "CONVOCATORIAS ABIERTAS", ignorando "Convocatorias finalizadas"
+            container = (
+                soup.find("section", id="bolsas-de-empleo")
+                or soup.find("section", class_="bulletin-board")
+            )
+            if not container:
+                continue
+
+            open_links = []
+            in_open_section = False
+            for child in container.children:
+                if not getattr(child, "name", None):
                     continue
+                child_norm = normalize_text(child.get_text(" ", strip=True))
+                heading = child if child.name in ["h1", "h2", "h3", "h4"] else child.find(["h1", "h2", "h3", "h4"])
+                heading_norm = normalize_text(heading.get_text(" ", strip=True)) if heading else ""
+
+                # Detectar transiciones de sección (abiertas vs finalizadas)
+                if heading and any(k in heading_norm for k in ["finalizad", "cerrad", "anteriores", "histor"]):
+                    in_open_section = False
+                    continue
+                if heading and "abierta" in heading_norm and not child.find("a", href=re.compile(r"/anuncios/")):
+                    in_open_section = True
+                    continue
+                if not heading and any(k in child_norm for k in ["convocatorias finalizadas", "convocatorias cerradas"]):
+                    in_open_section = False
+                    continue
+
+                if in_open_section:
+                    for a in child.find_all("a", href=True):
+                        if "/anuncios/" in a["href"]:
+                            open_links.append(a)
+
+            for a in open_links:
+                href = a["href"]
                 full_url = urljoin(base_url, href)
                 slug = href.rstrip("/").split("/")[-1]
                 if slug in ofertas:
@@ -455,9 +587,45 @@ def fetch_emt_valencia():
                 if not is_relevant_profile(titulo, card_text):
                     continue
 
+                # Verificar detalle y plazo real en el enlace de inscripción de Adecco/iFormalia
+                pub_date = None
+                fin_date = None
+                try:
+                    rd = requests.get(full_url, headers=HEADERS, timeout=15)
+                    if rd.status_code != 200:
+                        continue
+                    rd.encoding = "utf-8"
+                    dsoup = BeautifulSoup(rd.text, "html.parser")
+                    sol_link = dsoup.find("a", href=re.compile(r"inscripcion", re.I))
+                    if sol_link and sol_link.get("href"):
+                        rs = requests.get(urljoin(full_url, sol_link["href"]), headers=HEADERS, timeout=15)
+                        if rs.status_code != 200:
+                            continue
+                        stext = BeautifulSoup(rs.text, "html.parser").get_text(" ", strip=True)
+                        m_per = re.search(
+                            r"periodo\s+de\s+inscripci[oó]n\s+del\s+(\d{1,2}/\d{1,2}/\d{4})[^a]+a\s+(\d{1,2}/\d{1,2}/\d{4})",
+                            stext,
+                            re.I,
+                        )
+                        if m_per:
+                            pub_date = parse_es_date(m_per.group(1))
+                            fin_date = parse_es_date(m_per.group(2))
+                        else:
+                            fin_date = extract_deadline_from_text(stext)
+                        stext_norm = normalize_text(stext)
+                        if not fin_date and any(k in stext_norm for k in ["plazo cerrado", "finalizad", "no disponible", "no existe"]):
+                            continue
+                except Exception:
+                    pass
+
+                # Descartar si la fecha límite real de inscripción ya venció
+                if fin_date and fin_date < today:
+                    continue
+
                 vac_match = re.search(r"\((\d+\s+VACANTES?)\)", card_text, re.I)
-                vac_str = vac_match.group(1).lower() if vac_match else "Convocatoria activa"
+                vac_str = vac_match.group(1).lower() if vac_match else "Convocatoria abierta"
                 is_bolsa = "bolsa" in path or "bolsa" in normalize_text(titulo)
+                plazo_str = f"Hasta {fin_date.strftime('%d/%m/%Y')}" if fin_date else "Convocatoria abierta en portal EMT"
 
                 ofertas[slug] = {
                     "id": f"emt-{slug}",
@@ -466,13 +634,13 @@ def fetch_emt_valencia():
                     "fuente": "Portal Selección EMT Valencia (Adecco)",
                     "fuente_url": base_url,
                     "titulo": titulo.capitalize() if titulo.isupper() else titulo,
-                    "descripcion": f"Proceso selectivo activo en EMT València ({vac_str}). Consulta las bases completas y plazo de solicitud en el portal oficial.",
+                    "descripcion": f"Proceso selectivo abierto en EMT València ({vac_str}). Consulta las bases completas y plazo de solicitud en el portal oficial.",
                     "nivel": infer_level(titulo),
                     "tipo": "Bolsa de Empleo" if is_bolsa else "Personal Laboral Fijo (Estructural)",
                     "ubicacion": "Valencia Capital",
-                    "fecha_publicacion": None,
-                    "fecha_fin": None,
-                    "plazo": "Convocatoria activa en portal EMT",
+                    "fecha_publicacion": pub_date.isoformat() if pub_date else None,
+                    "fecha_fin": fin_date.isoformat() if fin_date else None,
+                    "plazo": plazo_str,
                     "estado": "bolsa" if is_bolsa else "open",
                     "valenciano": "B2 / C1 (Mérito en fase concurso)",
                     "ingles": "B1 / B2 (Valorado según puesto)",
@@ -497,6 +665,7 @@ def fetch_fgv():
     url = "https://www.fgv.es/la-empresa/trabaja-con-nosotros/convocatorias/convocatorias-en-proceso-fgv/"
     ofertas = {}
     ok = False
+    today = datetime.now().date()
     try:
         r = requests.get(url, headers=HEADERS, timeout=15)
         if r.status_code == 200:
@@ -522,7 +691,58 @@ def fetch_fgv():
                 oid = make_id("fgv", href)
                 if oid in ofertas:
                     continue
-                is_bolsa = "bolsa" in normalize_text(titulo)
+
+                # Verificar que la página existe (no 404) y comprobar plazo real de inscripción
+                try:
+                    rd = requests.get(href, headers=HEADERS, timeout=15)
+                    if rd.status_code != 200:
+                        continue
+                    dsoup = BeautifulSoup(rd.text, "html.parser")
+                    dmain = dsoup.find("main") or dsoup.find("article") or dsoup
+                    dtext = dmain.get_text("\n", strip=True)
+                except Exception:
+                    continue
+
+                fin_date = extract_deadline_from_text(dtext)
+                inicio_date = None
+                m_ini = re.search(r"\binicio\s*:\s*([^\n|]{6,55})", dtext, re.I)
+                if m_ini:
+                    inicio_date = parse_es_text_date(m_ini.group(1))
+
+                # Si hay subpágina de plazo de inscripción y no se encontró fecha fin, consultarla
+                if not fin_date:
+                    sub_a = dmain.find("a", href=re.compile(r"(plazo|inscripcion)", re.I))
+                    if sub_a and sub_a.get("href"):
+                        try:
+                            rs = requests.get(urljoin(href, sub_a["href"]), headers=HEADERS, timeout=12)
+                            if rs.status_code == 200:
+                                stext = (BeautifulSoup(rs.text, "html.parser").find("main") or BeautifulSoup(rs.text, "html.parser")).get_text("\n", strip=True)
+                                fin_date = extract_deadline_from_text(stext)
+                        except Exception:
+                            pass
+
+                # Si el plazo de presentación de solicitudes ya venció, descartar
+                if fin_date and fin_date < today:
+                    continue
+
+                # Si no hay fecha fin abierta, descartar procesos que ya están en fase de listas/examen o cerrados
+                dnorm = normalize_text(dtext)
+                if not fin_date:
+                    closed_signals = [
+                        "plazo cerrado", "plazo finalizado", "lista provisional",
+                        "lista definitiva", "admitidos", "excluidos", "baremacion",
+                        "calificaciones", "resultados", "fecha de examen",
+                        "constitucion de bolsa", "convocatoria cerrada",
+                    ]
+                    if any(sig in dnorm for sig in closed_signals):
+                        continue
+                    # Si solo menciona años de OEP antiguos sin aviso de plazo vigente, omitir
+                    years_found = [int(y) for y in re.findall(r"\b(20\d{2})\b", dnorm)]
+                    if years_found and max(years_found) < today.year:
+                        continue
+
+                is_bolsa = "bolsa" in normalize_text(titulo) and "plazas" not in normalize_text(titulo)
+                plazo_str = f"Hasta {fin_date.strftime('%d/%m/%Y')}" if fin_date else "Plazo abierto en FGV"
                 ofertas[oid] = {
                     "id": oid,
                     "organismo": "FGV (Metrovalencia)",
@@ -534,10 +754,10 @@ def fetch_fgv():
                     "nivel": infer_level(titulo),
                     "tipo": "Bolsa de Empleo Temporal" if is_bolsa else "Personal Laboral Fijo (Concurso-Oposición)",
                     "ubicacion": "Valencia y Provincia (Metrovalencia)",
-                    "fecha_publicacion": None,
-                    "fecha_fin": None,
-                    "plazo": "Convocatoria en proceso en FGV",
-                    "estado": "bolsa" if is_bolsa else "process",
+                    "fecha_publicacion": inicio_date.isoformat() if inicio_date else None,
+                    "fecha_fin": fin_date.isoformat() if fin_date else None,
+                    "plazo": plazo_str,
+                    "estado": "bolsa" if is_bolsa else "open",
                     "valenciano": "B2 / C1 (Mérito clave en baremo)",
                     "ingles": "No obligatorio",
                     "match_score": compute_match_score(titulo, href, "FGV"),
@@ -561,6 +781,7 @@ def fetch_valenciaport():
     url = "https://www.valenciaport.com/autoridad-portuaria/empleo/"
     ofertas = {}
     ok = False
+    today = datetime.now().date()
     try:
         r = requests.get(url, headers=HEADERS, timeout=15)
         if r.status_code == 200:
@@ -573,7 +794,12 @@ def fetch_valenciaport():
                 titulo = a.get_text(" ", strip=True)
                 if len(titulo) < 8:
                     continue
-                if any(x in normalize_text(titulo) for x in ["correccion de errores", "adecuacion de tramites"]):
+                tnorm = normalize_text(titulo)
+                # Excluir avisos generales y convocatorias internas (intraportuarias / promoción interna)
+                if any(x in tnorm for x in [
+                    "correccion de errores", "adecuacion de tramites",
+                    "intraportuaria", "promocion interna", "movilidad interna",
+                ]):
                     continue
                 if not is_relevant_profile(titulo, href):
                     continue
@@ -581,7 +807,67 @@ def fetch_valenciaport():
                 oid = make_id("vp", href)
                 if oid in ofertas:
                     continue
+
+                # Consultar ficha oficial del proceso para verificar que realmente sigue abierto a solicitudes
+                try:
+                    rd = requests.get(href, headers=HEADERS, timeout=15)
+                    if rd.status_code != 200:
+                        continue
+                    dsoup = BeautifulSoup(rd.text, "html.parser")
+                    dmain = dsoup.find("main") or dsoup.find("article") or dsoup
+                    pdf_links = [
+                        (x.get_text(" ", strip=True), urljoin(href, x["href"]))
+                        for x in dmain.find_all("a", href=True)
+                        if ".pdf" in x["href"].lower()
+                    ]
+                except Exception:
+                    continue
+
+                docs_norm = normalize_text(" ".join(txt for txt, _ in pdf_links))
+                # Si está anulada, suspendida, finalizada o ya pasó la fase de inscripción (listas de admitidos/exámenes), descartar
+                closed_or_past_keywords = [
+                    "anulacion", "anulado", "suspension", "suspendid", "desiert",
+                    "valoracion final", "resolucion definitiva", "resolucion final",
+                    "adjudicacion", "finalizad", "cerrad", "cancelad",
+                    "lista admitidos", "admitidos provisional", "admitidos definitiva",
+                    "lista aprobados", "examen", "prueba", "psicotecnica",
+                    "entrevista", "baremacion", "calificacion", "notas",
+                ]
+                if any(kw in docs_norm for kw in closed_or_past_keywords):
+                    continue
+
+                # Intentar leer fecha límite real del PDF "Comunicado Fecha Fin de Solicitudes" o Bases
+                fin_date = None
+                for doc_title, doc_url in pdf_links:
+                    dt_norm = normalize_text(doc_title)
+                    if any(k in dt_norm for k in ["fecha fin", "fin de solicitudes", "ampliacion", "plazo"]):
+                        _, pdf_txt = extract_pdf_text(doc_url)
+                        fin_date = extract_deadline_from_text(pdf_txt)
+                        if fin_date:
+                            break
+
+                if fin_date and fin_date < today:
+                    continue
+
+                # Extraer fechas de publicación de los documentos de la ficha (ej. (14/10/2026))
+                doc_dates = [
+                    d for txt, _ in pdf_links
+                    for raw_d in re.findall(r"\d{1,2}/\d{1,2}/\d{4}", txt)
+                    if (d := parse_es_date(raw_d)) is not None
+                ]
+                pub_date = min(doc_dates) if doc_dates else None
+                latest_doc_date = max(doc_dates) if doc_dates else None
+
+                # Si no pudimos confirmar fecha_fin explícita y el último documento tiene más de 25 días, plazo expirado
+                if not fin_date and latest_doc_date and (today - latest_doc_date).days > 25:
+                    continue
+
                 is_bolsa = "bolsa" in normalize_text(href)
+                plazo_str = (
+                    f"Hasta {fin_date.strftime('%d/%m/%Y')}"
+                    if fin_date
+                    else f"Publicado {pub_date.strftime('%d/%m/%Y')} (Ver bases)" if pub_date else "Plazo abierto (Ver bases)"
+                )
                 ofertas[oid] = {
                     "id": oid,
                     "organismo": "Autoridad Portuaria de Valencia",
@@ -589,13 +875,13 @@ def fetch_valenciaport():
                     "fuente": "Valenciaport Empleo",
                     "fuente_url": url,
                     "titulo": titulo,
-                    "descripcion": f"Proceso selectivo activo en la Autoridad Portuaria de Valencia (Puertos de Valencia, Sagunto y Gandía).",
+                    "descripcion": "Proceso selectivo con inscripción abierta en la Autoridad Portuaria de Valencia (Puertos de Valencia, Sagunto y Gandía).",
                     "nivel": infer_level(titulo),
                     "tipo": "Personal Laboral Fijo + Bolsa" if is_bolsa else "Personal Laboral Fijo",
                     "ubicacion": "Puerto de Valencia / Sagunto / Gandía",
-                    "fecha_publicacion": None,
-                    "fecha_fin": None,
-                    "plazo": "En curso (Ver bases Valenciaport)",
+                    "fecha_publicacion": pub_date.isoformat() if pub_date else None,
+                    "fecha_fin": fin_date.isoformat() if fin_date else None,
+                    "plazo": plazo_str,
                     "estado": "open",
                     "valenciano": "Valorado como mérito",
                     "ingles": "Inglés B2 (Habitual en Valenciaport)",
@@ -638,6 +924,19 @@ def fetch_redeia():
                     continue
 
                 if not is_relevant_profile(titulo, href):
+                    continue
+
+                # Verificar que la vacante existe y acepta candidaturas en vivo
+                try:
+                    rd = requests.get(full_url, headers=HEADERS, timeout=15, allow_redirects=True)
+                    if rd.status_code != 200 or "/job/" not in rd.url:
+                        continue
+                    dnorm = normalize_text(BeautifulSoup(rd.text, "html.parser").get_text(" ", strip=True))
+                    if any(k in dnorm for k in ["ya no esta disponible", "no longer available", "oferta cerrada", "puesto cubierto", "expired"]):
+                        continue
+                    if not any(k in dnorm for k in ["enviar candidatura", "inscribirse", "apply now"]):
+                        continue
+                except Exception:
                     continue
 
                 row = a.find_parent("tr")
@@ -688,14 +987,28 @@ def fetch_egevasa(max_age_days=45):
         if r.status_code == 200:
             ok = True
             soup = BeautifulSoup(r.text, "html.parser")
-            for a in soup.find_all("a", href=True):
+
+            # Localizar estrictamente la sección "Activas" e ignorar "Finalizadas"
+            active_links = []
+            for h in soup.find_all(["h2", "h3", "h4"]):
+                htxt = normalize_text(h.get_text(" ", strip=True))
+                if htxt in ["activas", "ofertas activas"]:
+                    sib = h.find_next_sibling()
+                    while sib:
+                        if sib.name in ["h1", "h2", "h3", "h4"]:
+                            break
+                        if "finalizadas" in normalize_text(sib.get_text(" ", strip=True))[:40]:
+                            break
+                        for a in sib.find_all("a", href=True):
+                            if ".pdf" in a["href"].lower() and "recursos humanos" in a["href"].lower():
+                                active_links.append(a)
+                        sib = sib.find_next_sibling()
+                    break
+
+            for a in active_links:
                 href = a["href"]
-                if ".pdf" not in href.lower() or "recursos humanos" not in href.lower():
-                    continue
                 titulo = a.get_text(" ", strip=True)
                 pub_date = parse_es_date(titulo)
-                if not pub_date or (today - pub_date).days > max_age_days:
-                    continue
                 if is_excluded(titulo):
                     continue
 
@@ -708,6 +1021,32 @@ def fetch_egevasa(max_age_days=45):
                 if oid in ofertas:
                     continue
 
+                # Verificar PDF real (HTTP 200) y leer fecha final de inscripción exacta del documento
+                pdf_ok, pdf_txt = extract_pdf_text(full_url)
+                if not pdf_ok:
+                    continue
+
+                fin_date = extract_deadline_from_text(pdf_txt)
+                if fin_date and fin_date < today:
+                    continue
+                if not fin_date and pub_date and (today - pub_date).days > max_age_days:
+                    continue
+
+                # Extraer detalles del puesto si constan en el PDF
+                tipo_contrato = "Personal Laboral (Proceso Selectivo)"
+                m_tipo = re.search(r"Tipo\s+de\s+contrato\s*:\s*([^\n]+)", pdf_txt, re.I)
+                m_jorn = re.search(r"Jornada\s*:\s*([^\n]+)", pdf_txt, re.I)
+                if m_tipo:
+                    tipo_str = m_tipo.group(1).strip()
+                    jorn_str = f" · Jornada {m_jorn.group(1).strip()}" if m_jorn else ""
+                    tipo_contrato = f"Contrato {tipo_str}{jorn_str}"
+
+                plazo_str = (
+                    f"Hasta {fin_date.strftime('%d/%m/%Y')}"
+                    if fin_date
+                    else (f"Publicado {pub_date.strftime('%d/%m/%Y')} (Activa)" if pub_date else "Activa en portal EGEVASA")
+                )
+
                 ofertas[oid] = {
                     "id": oid,
                     "organismo": "EGEVASA (Diputación de Valencia)",
@@ -715,13 +1054,13 @@ def fetch_egevasa(max_age_days=45):
                     "fuente": "Portal Empleo EGEVASA",
                     "fuente_url": url,
                     "titulo": f"Oferta Planta / EDAR: {titulo}",
-                    "descripcion": "Oferta reciente en instalaciones de tratamiento de aguas (EDAR / plantas) de EGEVASA en la provincia de Valencia. Revisar requisitos técnicos en el PDF oficial.",
-                    "nivel": infer_level(f"{titulo} {href}"),
-                    "tipo": "Personal Laboral (Proceso Selectivo)",
+                    "descripcion": "Oferta activa en instalaciones de tratamiento de aguas (EDAR / plantas) de EGEVASA en la provincia de Valencia. Revisar requisitos técnicos y código LABORA/SERVEF en el PDF oficial.",
+                    "nivel": infer_level(f"{titulo} {href} {pdf_txt[:300]}"),
+                    "tipo": tipo_contrato,
                     "ubicacion": "Provincia de Valencia",
-                    "fecha_publicacion": pub_date.isoformat(),
-                    "fecha_fin": None,
-                    "plazo": f"Publicado {pub_date.strftime('%d/%m/%Y')} (Reciente)",
+                    "fecha_publicacion": pub_date.isoformat() if pub_date else None,
+                    "fecha_fin": fin_date.isoformat() if fin_date else None,
+                    "plazo": plazo_str,
                     "estado": "open",
                     "valenciano": "B2 / C1 (Valorado)",
                     "ingles": "No obligatorio",
@@ -764,21 +1103,19 @@ def fetch_aena():
                     continue
 
                 raw_text = box.get_text(" ", strip=True)
-                dates = re.findall(r"\d{2}/\d{2}/\d{4}", raw_text)
-                inicio_str = dates[0] if len(dates) >= 1 else None
-                fin_str = dates[1] if len(dates) >= 2 else None
+                m_ini = re.search(r"Fecha\s+inicio\s+inscripci[oó]n\s*:\s*(\d{1,2}/\d{1,2}/\d{4})", raw_text, re.I)
+                m_fin = re.search(r"Fecha\s+fin\s+inscripci[oó]n\s*:\s*(\d{1,2}/\d{1,2}/\d{4})", raw_text, re.I)
+                inicio_str = m_ini.group(1) if m_ini else None
+                fin_str = m_fin.group(1) if m_fin else None
                 fin_date = parse_es_date(fin_str)
                 inicio_date = parse_es_date(inicio_str)
 
-                # Omitir convocatorias de hace más de 1 año si ya cerró el plazo
+                # Mostrar únicamente convocatorias con plazo de inscripción realmente abierto
                 if fin_date and fin_date < today:
-                    if (today - fin_date).days > 240:
-                        continue
-                    estado = "process"
-                    plazo = f"En selección (Inscripción cerró {fin_str})"
-                else:
-                    estado = "open"
-                    plazo = f"Abierto hasta {fin_str}" if fin_str else "Plazo abierto en AENA"
+                    continue
+
+                estado = "open"
+                plazo = f"Abierto hasta {fin_str}" if fin_str else "Plazo abierto en AENA"
 
                 oid = make_id("aena", f"{titulo}-{inicio_str}")
                 if oid in ofertas:

@@ -54,10 +54,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const data = await resp.json();
 
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = new Date().toLocaleDateString('sv-SE');
       allConvocatorias = (data.ofertas || []).map(item => {
         // Si una oferta tenía fecha_fin y ya venció hoy, marcarla como cerrada
-        if (item.fecha_fin && item.fecha_fin < todayStr && item.estado === 'open') {
+        if (item.fecha_fin && item.fecha_fin < todayStr && (item.estado === 'open' || item.estado === 'bolsa')) {
           return { ...item, estado: 'closed', plazo: `Plazo finalizado (${item.fecha_fin})` };
         }
         return item;
