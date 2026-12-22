@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-22T18:51:15.030999+00:00",
-  "total_ofertas": 8,
+  "updated_at": "2026-12-22T20:05:55.960068+00:00",
+  "total_ofertas": 5,
   "fuentes": [
     {
       "nombre": "Punto de Acceso General (AGE / DOGV / BOP / Ayuntamientos)",
@@ -41,8 +41,8 @@
     {
       "nombre": "EGEVASA (Agua y EDAR - Provincia de Valencia)",
       "url": "https://www.egevasa.es/Empresa/Con%C3%B3cenos/Recursos-humanos/Ofertas-empleo/",
-      "estado": "ok",
-      "encontradas": 3
+      "estado": "error",
+      "encontradas": 0
     },
     {
       "nombre": "AENA Empleo Público (Aeropuerto de Valencia-Manises)",
@@ -133,46 +133,6 @@
       "url": "https://www.inap.es/es/seleccion/procesos-selectivos-de-cuerposescalas-generales/cuerpo-de-gestion-de-la-administracion-civil-del-estado"
     },
     {
-      "id": "egevasa-e0719fedd7",
-      "organismo": "EGEVASA (Diputación de Valencia)",
-      "categoria": "Empresas Públicas",
-      "fuente": "Portal Empleo EGEVASA",
-      "fuente_url": "https://www.egevasa.es/Empresa/Con%C3%B3cenos/Recursos-humanos/Ofertas-empleo/",
-      "titulo": "Oferta Planta / EDAR: 15/12/2026 SPR-2595 EDAR Ontinyent",
-      "descripcion": "Oferta activa en instalaciones de tratamiento de aguas (EDAR / plantas) de EGEVASA en la provincia de Valencia. Revisar requisitos técnicos y código LABORA/SERVEF en el PDF oficial.",
-      "nivel": "Técnico / Laboral",
-      "tipo": "Contrato Temporal · Jornada Completa (TURNOS MAÑANA/TARDE/NOCHE)",
-      "ubicacion": "Provincia de Valencia",
-      "fecha_publicacion": "2026-12-15",
-      "fecha_fin": "2026-12-22",
-      "plazo": "Hasta 22/12/2026",
-      "estado": "open",
-      "valenciano": "B2 / C1 (Valorado)",
-      "ingles": "No obligatorio",
-      "match_score": 77,
-      "url": "https://www.egevasa.es/Sites/3/Docs/Recursos%20humanos/20261215_SPR_2595_EDAR_ONTINYENT.pdf"
-    },
-    {
-      "id": "egevasa-08dd7a5b15",
-      "organismo": "EGEVASA (Diputación de Valencia)",
-      "categoria": "Empresas Públicas",
-      "fuente": "Portal Empleo EGEVASA",
-      "fuente_url": "https://www.egevasa.es/Empresa/Con%C3%B3cenos/Recursos-humanos/Ofertas-empleo/",
-      "titulo": "Oferta Planta / EDAR: 14/12/2026 SPR-2583 EDAR Venta del Moro",
-      "descripcion": "Oferta activa en instalaciones de tratamiento de aguas (EDAR / plantas) de EGEVASA en la provincia de Valencia. Revisar requisitos técnicos y código LABORA/SERVEF en el PDF oficial.",
-      "nivel": "Técnico / Laboral",
-      "tipo": "Contrato Temporal · Jornada Parcial",
-      "ubicacion": "Provincia de Valencia",
-      "fecha_publicacion": "2026-12-14",
-      "fecha_fin": "2026-12-22",
-      "plazo": "Hasta 22/12/2026",
-      "estado": "open",
-      "valenciano": "B2 / C1 (Valorado)",
-      "ingles": "No obligatorio",
-      "match_score": 77,
-      "url": "https://www.egevasa.es/Sites/3/Docs/Recursos%20humanos/20261214_SPR_2583_EDAR_VENTA_DEL_MORO.pdf"
-    },
-    {
       "id": "boe-BOE-A-2026-26512",
       "organismo": "Comunitat Valenciana",
       "categoria": "Docencia",
@@ -191,26 +151,6 @@
       "ingles": "Mérito valorable",
       "match_score": 72,
       "url": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-26512"
-    },
-    {
-      "id": "egevasa-1be4e38f8c",
-      "organismo": "EGEVASA (Diputación de Valencia)",
-      "categoria": "Empresas Públicas",
-      "fuente": "Portal Empleo EGEVASA",
-      "fuente_url": "https://www.egevasa.es/Empresa/Con%C3%B3cenos/Recursos-humanos/Ofertas-empleo/",
-      "titulo": "Oferta Planta / EDAR: 18/12/2026 SPR-2605 Planta de Calles",
-      "descripcion": "Oferta activa en instalaciones de tratamiento de aguas (EDAR / plantas) de EGEVASA en la provincia de Valencia. Revisar requisitos técnicos y código LABORA/SERVEF en el PDF oficial.",
-      "nivel": "Técnico / Laboral",
-      "tipo": "Contrato Temporal · Jornada Completa",
-      "ubicacion": "Provincia de Valencia",
-      "fecha_publicacion": "2026-12-18",
-      "fecha_fin": "2026-12-22",
-      "plazo": "Hasta 22/12/2026",
-      "estado": "open",
-      "valenciano": "B2 / C1 (Valorado)",
-      "ingles": "No obligatorio",
-      "match_score": 72,
-      "url": "https://www.egevasa.es/Sites/3/Docs/Recursos%20humanos/20261218_SPR_2605_PLANTA_CALLES.pdf"
     }
   ]
 }
