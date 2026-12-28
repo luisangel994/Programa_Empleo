@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-27T18:38:57.973312+00:00",
+  "updated_at": "2026-12-28T15:00:44.510335+00:00",
   "total_ofertas": 5,
   "fuentes": [
     {
@@ -47,7 +47,7 @@
     {
       "nombre": "AENA Empleo Público (Aeropuerto de Valencia-Manises)",
       "url": "https://empleo.aena.es/empleo/PFSrv?accion=inicio",
-      "estado": "error",
+      "estado": "ok",
       "encontradas": 0
     }
   ],
