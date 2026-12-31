@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31T13:40:06.005924+00:00",
+  "updated_at": "2026-12-31T20:45:02.916181+00:00",
   "total_ofertas": 2,
   "fuentes": [
     {
@@ -11,7 +11,7 @@
     {
       "nombre": "BOE Datos Abiertos (Oposiciones Sección II.B)",
       "url": "https://www.boe.es/datosabiertos/",
-      "estado": "error",
+      "estado": "ok",
       "encontradas": 0
     },
     {
